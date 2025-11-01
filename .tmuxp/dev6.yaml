@@ -1,0 +1,18 @@
+session_name: future-creator-dev
+start_directory: .
+windows:
+  - window_name: dev
+    layout: tiled
+    panes:
+      - shell_command:
+          - pnpm --filter web dev
+      - shell_command:
+          - uvicorn apps.api.main:app --reload --port 8000
+      - shell_command:
+          - echo "Run worker: celery -A apps.api.workers.celery_app worker -l info"
+      - shell_command:
+          - docker compose -f infra/docker-compose.yml logs -f postgres
+      - shell_command:
+          - echo "Run tests via: pytest -q"
+      - shell_command:
+          - echo "Agent sandbox: python scripts/agent_runner.py"

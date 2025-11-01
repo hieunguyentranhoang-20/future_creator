@@ -75,3 +75,24 @@ def test_resume_score_stub_behavior(monkeypatch):
     repeat = client.post("/api/resume/score", json=payload).json()
     assert repeat == body
 
+
+def test_plan_stub_shape(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    client = make_client()
+
+    payload = {
+        "resume": sample_resume(),
+        "goal": "Data Engineer",
+        "timeBudgetPerWeek": 6,
+    }
+    response = client.post("/api/advice/plan", json=payload)
+    assert response.status_code == 200
+
+    body = response.json()
+    assert len(body["plan30"]) >= 1
+    assert len(body["plan60"]) >= 1
+    assert len(body["plan90"]) >= 1
+    assert body["resources"]
+
+    repeat = client.post("/api/advice/plan", json=payload).json()
+    assert repeat == body

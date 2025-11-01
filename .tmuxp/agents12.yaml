@@ -1,0 +1,30 @@
+session_name: future-creator-agents
+start_directory: .
+windows:
+  - window_name: agents
+    layout: even-horizontal
+    panes:
+      - shell_command:
+          - echo "Agent 1: repo orchestration"
+      - shell_command:
+          - echo "Agent 2: auth & users"
+      - shell_command:
+          - echo "Agent 3: schema & contracts"
+      - shell_command:
+          - echo "Agent 4: importers"
+      - shell_command:
+          - echo "Agent 5: parser & normalizer"
+      - shell_command:
+          - echo "Agent 6: templates & export"
+      - shell_command:
+          - echo "Agent 7: editor & flow"
+      - shell_command:
+          - echo "Agent 8: recruiter critic"
+      - shell_command:
+          - echo "Agent 9: mentor planner"
+      - shell_command:
+          - echo "Agent 10: LinkedIn formatter"
+      - shell_command:
+          - echo "Agent 11: payments & privacy"
+      - shell_command:
+          - echo "Agent 12: QA & review"

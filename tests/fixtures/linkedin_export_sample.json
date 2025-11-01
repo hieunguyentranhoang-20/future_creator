@@ -1,0 +1,53 @@
+{
+  "profile": {
+    "firstName": "Jane",
+    "lastName": "Doe",
+    "headline": "Senior Product Manager",
+    "emailAddress": "jane.doe@example.com",
+    "location": { "name": "Ho Chi Minh City" },
+    "links": [
+      { "label": "LinkedIn", "url": "https://linkedin.com/in/janedoe" },
+      { "label": "Portfolio", "url": "https://janedoe.dev" }
+    ]
+  },
+  "summary": "Product leader focused on AI-powered workflows and growth.",
+  "positions": [
+    {
+      "companyName": "Future Creator",
+      "title": "Senior Product Manager",
+      "dateRange": {
+        "start": { "year": 2021, "month": 3 },
+        "end": { "year": 2023, "month": 8 }
+      },
+      "description": "- Led cross-functional adoption of resume AI assistant\n- Launched importer reducing manual work by 60%",
+      "skills": ["Product Strategy", "SQL"]
+    },
+    {
+      "companyName": "Growth Studio",
+      "title": "Product Manager",
+      "dateRange": {
+        "start": { "year": 2018, "month": 5 },
+        "end": { "year": 2021, "month": 2 }
+      },
+      "description": "• Drove roadmap for analytics platform\n• Coordinated user research across 4 markets",
+      "skills": ["Analytics", "Leadership"]
+    }
+  ],
+  "skills": ["Product Strategy", "SQL", "Leadership", "Analytics"],
+  "projects": [
+    {
+      "name": "AI Resume Builder",
+      "url": "https://futurecreator.ai",
+      "bullets": ["Designed importer MVP", "Collaborated with engineers"],
+      "tech": ["Python", "FastAPI"]
+    }
+  ],
+  "education": [
+    {
+      "school": "MIT",
+      "degree": "MBA",
+      "start": { "year": 2016 },
+      "end": { "year": 2018 }
+    }
+  ]
+}
