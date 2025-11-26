@@ -1,13 +1,29 @@
+"""Resume scoring helper with LLM + heuristic fallback."""
+
 from __future__ import annotations
+
+import json
+import logging
 import os
-from typing import Dict, List
+from functools import lru_cache
+from typing import Dict, List, Tuple
 
-from ...models.ai import ResumeScoreRequest, ResumeScoreResponse, RubricItem, Suggestion
+try:
+    from openai import OpenAI, OpenAIError
+except ImportError:  # pragma: no cover - optional dependency
+    OpenAI = None  # type: ignore
 
+from pydantic import ValidationError
 
-DEFAULT_LOCALE = "en"
-STUB_SCORE = 70
+from apps.api.models import RubricItem, ScoreRequest, ScoreResponse, Suggestion
 
+from .exceptions import LLMUnavailableError
+from .utils import redact_pii, resume_context
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+DEFAULT_TEMPERATURE = float(os.getenv("OPENAI_TEMPERATURE", "0.1"))
 
 ROLE_KEYWORDS: Dict[str, List[str]] = {
     "software": ["algorithms", "apis", "python", "testing", "cloud"],
@@ -17,76 +33,88 @@ ROLE_KEYWORDS: Dict[str, List[str]] = {
 }
 
 
-def has_api_key() -> bool:
-    key = os.getenv("OPENAI_API_KEY", "")
-    return bool(key and key.strip())
+def score_resume(payload: ScoreRequest) -> ScoreResponse:
+    """Return a rubric-aligned resume score response."""
+
+    if not _has_api_key():
+        raise LLMUnavailableError("OPENAI_API_KEY is not configured")
+
+    messages = _score_messages(payload)
+    try:
+        raw = _complete_json(messages)
+        return ScoreResponse.model_validate_json(raw)
+    except ValidationError:
+        raise
+    except (OpenAIError, RuntimeError) as exc:  # pragma: no cover - network failures
+        logger.warning("Score fallback triggered: %s", exc)
+        return _fallback_response(payload)
 
 
-def score_resume(payload: ResumeScoreRequest) -> ResumeScoreResponse:
-    locale = payload.locale or payload.resume.locale or DEFAULT_LOCALE
-    if not has_api_key():
-        return _stub_response(locale)
-
-    return _heuristic_response(payload, locale)
-
-
-def _stub_response(locale: str) -> ResumeScoreResponse:
-    comments = {
-        "en": [
-            "Show clear impact with metrics in each experience bullet.",
-            "Highlight 2-3 tools that match the target role.",
-        ],
-        "vi": [
-            "Bổ sung số liệu cụ thể cho mỗi bullet để làm rõ tác động.",
-            "Nhấn mạnh 2-3 công cụ phù hợp với vị trí mục tiêu.",
-        ],
-    }
-    rubric_comments = {
-        "en": {
-            "impact": "Add quantifiable outcomes to showcase results.",
-            "clarity": "Tighten bullet phrasing for faster scanning.",
-            "keywords": "Match top keywords from the job description.",
-            "format": "Ensure consistent tense and punctuation.",
-            "quantification": "Use numbers or ranges to prove scale.",
+def _score_messages(payload: ScoreRequest) -> list[dict[str, str]]:
+    schema_hint = json.dumps(
+        {
+            "score": "integer 0-100, sum of rubric scores",
+            "rubric": [
+                {
+                    "criterion": "impact|clarity|keywords|format|quantification",
+                    "score": "0-20",
+                    "max": 20,
+                    "comment": "actionable feedback",
+                }
+            ],
+            "missingKeywords": ["string keyword"],
+            "suggestions": [
+                {"field": "summary|experience|projects|skills|education|formatting|overall", "message": "string"}
+            ],
         },
-        "vi": {
-            "impact": "Bổ sung số đo cụ thể để thể hiện tác động.",
-            "clarity": "Rút gọn câu để nhà tuyển dụng đọc nhanh.",
-            "keywords": "Đối chiếu từ khóa chính của JD.",
-            "format": "Giữ định dạng thống nhất, tránh lỗi chính tả.",
-            "quantification": "Thêm số liệu % hoặc giá trị tuyệt đối.",
-        },
-    }
-
-    selected_comments = rubric_comments.get(locale, rubric_comments["en"])
-    suggestions_text = comments.get(locale, comments["en"])
-
-    rubric = [
-        RubricItem(criterion="impact", score=14, comment=selected_comments["impact"]),
-        RubricItem(criterion="clarity", score=14, comment=selected_comments["clarity"]),
-        RubricItem(criterion="keywords", score=14, comment=selected_comments["keywords"]),
-        RubricItem(criterion="format", score=14, comment=selected_comments["format"]),
-        RubricItem(
-            criterion="quantification",
-            score=14,
-            comment=selected_comments["quantification"],
-        ),
-    ]
-
-    suggestions = [
-        Suggestion(field="experience", message=suggestions_text[0]),
-        Suggestion(field="skills", message=suggestions_text[1]),
-    ]
-
-    return ResumeScoreResponse(
-        score=STUB_SCORE,
-        rubric=rubric,
-        missingKeywords=[],
-        suggestions=suggestions,
+        indent=2,
     )
+    system = (
+        "You are an exacting resume reviewer. Score resumes with a rubric covering impact, clarity, keywords, "
+        "quantification, and format. Respond ONLY with JSON matching the provided schema. Do not include extra prose."
+    )
+    user = "\n".join(
+        [
+            f"Target role: {payload.target_role}",
+            f"Locale: {payload.locale or payload.resume.locale}",
+            "Resume (PII redacted):",
+            resume_context(payload.resume),
+            "Schema (use these exact keys):",
+            schema_hint,
+        ]
+    )
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
 
 
-def _heuristic_response(payload: ResumeScoreRequest, locale: str) -> ResumeScoreResponse:
+def _has_api_key() -> bool:
+    return OpenAI is not None and bool(os.getenv("OPENAI_API_KEY", "").strip())
+
+
+@lru_cache(maxsize=1)
+def _client() -> OpenAI:
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key or OpenAI is None:
+        raise LLMUnavailableError("OPENAI_API_KEY is not configured")
+    return OpenAI(api_key=api_key)
+
+
+def _complete_json(messages: list[dict[str, str]]) -> str:
+    response = _client().chat.completions.create(
+        model=DEFAULT_MODEL,
+        temperature=DEFAULT_TEMPERATURE,
+        response_format={"type": "json_object"},
+        messages=messages,
+    )
+    content = response.choices[0].message.content
+    if not content:
+        raise RuntimeError("Empty completion from score model")
+    return content
+
+
+def _fallback_response(payload: ScoreRequest) -> ScoreResponse:
     resume = payload.resume
     experience_count = len(resume.experience)
     bullet_count = sum(len(item.bullets) for item in resume.experience)
@@ -97,38 +125,37 @@ def _heuristic_response(payload: ResumeScoreRequest, locale: str) -> ResumeScore
     clarity_score = min(20, 10 + min(bullet_count, 5))
     quant_score = min(20, 6 + sum(_has_metric(bullet) for item in resume.experience for bullet in item.bullets))
     format_score = min(20, 12 + (4 if resume.summary.strip() else 0) + (2 if skill_count >= 10 else 0))
-
     keywords_score, missing_keywords = _keyword_analysis(payload.target_role, resume.skills)
 
+    locale = payload.locale or payload.resume.locale or "en"
     rubric = [
-        RubricItem(criterion="impact", score=impact_score, comment=_comment("impact", locale)),
-        RubricItem(criterion="clarity", score=clarity_score, comment=_comment("clarity", locale)),
-        RubricItem(criterion="keywords", score=keywords_score, comment=_comment("keywords", locale)),
-        RubricItem(criterion="format", score=format_score, comment=_comment("format", locale)),
-        RubricItem(criterion="quantification", score=quant_score, comment=_comment("quantification", locale)),
+        RubricItem(criterion="impact", score=impact_score, max=20, comment=_comment("impact", locale)),
+        RubricItem(criterion="clarity", score=clarity_score, max=20, comment=_comment("clarity", locale)),
+        RubricItem(criterion="keywords", score=keywords_score, max=20, comment=_comment("keywords", locale)),
+        RubricItem(criterion="format", score=format_score, max=20, comment=_comment("format", locale)),
+        RubricItem(criterion="quantification", score=quant_score, max=20, comment=_comment("quantification", locale)),
     ]
-
     total_score = min(100, sum(item.score for item in rubric))
 
     suggestions = _build_suggestions(locale, resume.summary, missing_keywords, quant_score < 16)
 
-    return ResumeScoreResponse(
+    return ScoreResponse(
         score=total_score,
         rubric=rubric,
-        missingKeywords=missing_keywords,
+        missing_keywords=missing_keywords[:5],
         suggestions=suggestions,
     )
 
 
 def _has_metric(text: str) -> int:
-    keywords = ["%", "percent", "customers", "users", "revenue", "increase", "decrease"]
+    keywords = ["%", "percent", "customers", "users", "revenue", "increase", "decrease", "growth", "mrr"]
     lowered = text.lower()
     return int(any(token in lowered for token in keywords))
 
 
-def _keyword_analysis(target_role: str, skills: List[str]) -> tuple[int, List[str]]:
+def _keyword_analysis(target_role: str, skills: List[str]) -> Tuple[int, List[str]]:
     lowered_role = target_role.lower()
-    expected = []
+    expected: list[str] = []
     for key, values in ROLE_KEYWORDS.items():
         if key in lowered_role:
             expected.extend(values)
@@ -154,7 +181,7 @@ def _comment(criterion: str, locale: str) -> str:
             "impact": "Mỗi bullet nên gắn với một kết quả đo được theo mục tiêu.",
             "clarity": "Viết mở đầu bằng động từ, chỉ một ý mỗi dòng.",
             "keywords": "Đối chiếu kỹ năng chính với JD để qua ATS.",
-            "format": "Giữ thì quá khứ/hiện tại đồng nhất, tránh lặp.",
+            "format": "Giữ định dạng và dấu câu thống nhất.",
             "quantification": "Thêm số %, số lượng hoặc chỉ số minh chứng.",
         },
     }
@@ -186,4 +213,6 @@ def _build_suggestions(
             "vi": "Thêm số liệu cụ thể cho mỗi vị trí nếu có thể.",
         }
         suggestions.append(Suggestion(field="experience", message=messages.get(locale, messages["en"])))
+    if not suggestions:
+        suggestions.append(Suggestion(field="overall", message="Fine-tune formatting and remove filler words."))
     return suggestions[:3]

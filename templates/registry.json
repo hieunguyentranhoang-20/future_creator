@@ -1,0 +1,10 @@
+[
+  {
+    "id": "clean",
+    "name": "Clean Professional",
+    "description": "Single-column layout optimized for clarity and metrics.",
+    "supportedLocales": ["en", "vi"],
+    "defaultPaper": "A4",
+    "previewUrl": "https://cdn.future-creator.example.com/templates/clean.png"
+  }
+]

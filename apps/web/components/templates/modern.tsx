@@ -1,10 +1,9 @@
-import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { TemplateDocumentProps } from './types';
 
 const styles = StyleSheet.create({
   page: {
     padding: 24,
-    fontSize: 10,
     fontFamily: 'Helvetica'
   },
   header: {
@@ -12,24 +11,25 @@ const styles = StyleSheet.create({
     color: '#F8FAFC',
     padding: 18,
     borderRadius: 12,
-    marginBottom: 12
+    marginBottom: 16
   },
   name: {
-    fontSize: 18,
-    fontWeight: 700,
-    marginBottom: 2
+    fontSize: 20,
+    fontWeight: 700
   },
-  headline: {
+  title: {
     fontSize: 11,
-    marginBottom: 6
+    marginTop: 4
   },
   contactRow: {
     display: 'flex',
     flexDirection: 'row',
-    flexWrap: 'wrap'
+    flexWrap: 'wrap',
+    marginTop: 8
   },
   contactItem: {
-    marginRight: 12
+    marginRight: 12,
+    fontSize: 9
   },
   body: {
     display: 'flex',
@@ -38,9 +38,9 @@ const styles = StyleSheet.create({
   },
   sidebar: {
     width: '35%',
-    backgroundColor: '#F1F5F9',
-    padding: 12,
-    borderRadius: 10
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 12
   },
   main: {
     flex: 1,
@@ -50,34 +50,28 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: 700,
     marginBottom: 6,
-    textTransform: 'uppercase',
     color: '#0F172A'
   },
   tag: {
     backgroundColor: '#0F172A',
     color: '#F8FAFC',
     paddingHorizontal: 6,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 6,
     marginRight: 4,
-    marginBottom: 4
-  },
-  summary: {
-    lineHeight: 1.4
+    marginBottom: 4,
+    fontSize: 9
   },
   experienceItem: {
-    marginBottom: 10
-  },
-  experienceRole: {
-    fontWeight: 600,
-    marginBottom: 2
+    marginBottom: 12
   },
   experienceMeta: {
     color: '#475569',
-    marginBottom: 4
+    fontSize: 10
   },
   bullet: {
     marginLeft: 10,
+    fontSize: 10,
     marginBottom: 2
   }
 });
@@ -87,7 +81,7 @@ export const ModernTemplate = ({ resume }: TemplateDocumentProps) => (
     <Page size="A4" style={styles.page}>
       <View style={styles.header}>
         <Text style={styles.name}>{resume.basics.name}</Text>
-        <Text style={styles.headline}>{resume.basics.headline}</Text>
+        <Text style={styles.title}>{resume.basics.title}</Text>
         <View style={styles.contactRow}>
           <Text style={styles.contactItem}>{resume.basics.email}</Text>
           <Text style={styles.contactItem}>{resume.basics.phone}</Text>
@@ -97,11 +91,11 @@ export const ModernTemplate = ({ resume }: TemplateDocumentProps) => (
       <View style={styles.body}>
         <View style={styles.sidebar}>
           <Text style={styles.sectionTitle}>Profile</Text>
-          <Text style={styles.summary}>{resume.basics.summary}</Text>
+          <Text>{resume.summary}</Text>
           {resume.skills.length ? (
-            <View>
-              <Text style={[styles.sectionTitle, { marginTop: 12 }]}>Strengths</Text>
-              <View>
+            <View style={{ marginTop: 12 }}>
+              <Text style={styles.sectionTitle}>Strengths</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                 {resume.skills.map((skill) => (
                   <Text key={skill} style={styles.tag}>
                     {skill}
@@ -115,10 +109,10 @@ export const ModernTemplate = ({ resume }: TemplateDocumentProps) => (
               <Text style={styles.sectionTitle}>Education</Text>
               {resume.education.map((edu, index) => (
                 <View key={`${edu.school}-${index}`} style={{ marginBottom: 6 }}>
-                  <Text style={{ fontWeight: 600 }}>{edu.school}</Text>
+                  <Text>{edu.school}</Text>
                   <Text>{edu.degree}</Text>
                   <Text>
-                    {edu.startYear} – {edu.endYear}
+                    {edu.start || '—'} – {edu.end || '—'}
                   </Text>
                 </View>
               ))}
@@ -127,14 +121,14 @@ export const ModernTemplate = ({ resume }: TemplateDocumentProps) => (
         </View>
         <View style={styles.main}>
           <Text style={styles.sectionTitle}>Experience</Text>
-          {resume.experience.map((exp) => (
-            <View key={exp.id} style={styles.experienceItem}>
-              <Text style={styles.experienceRole}>{exp.role}</Text>
+          {resume.experience.map((exp, index) => (
+            <View key={`${exp.company}-${index}`} style={styles.experienceItem}>
+              <Text>{exp.role}</Text>
               <Text style={styles.experienceMeta}>
-                {exp.company} • {exp.startDate} – {exp.endDate}
+                {exp.company} • {exp.start || '—'} – {exp.end || 'Present'}
               </Text>
-              {exp.bullets.map((bullet, index) => (
-                <Text key={index} style={styles.bullet}>
+              {exp.bullets.map((bullet, bulletIndex) => (
+                <Text key={`${index}-bullet-${bulletIndex}`} style={styles.bullet}>
                   • {bullet}
                 </Text>
               ))}

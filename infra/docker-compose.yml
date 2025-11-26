@@ -22,7 +22,7 @@ services:
       - redis_data:/data
 
   minio:
-    image: quay.io/minio/minio:RELEASE.2024-05-07T06-07-03Z
+    image: quay.io/minio/minio:latest
     restart: unless-stopped
     command: server /data --console-address :9001
     environment:
@@ -33,6 +33,23 @@ services:
       - "9001:9001"
     volumes:
       - minio_data:/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+    profiles: ["api"]
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    environment:
+      DATABASE_URL: postgresql://future_creator:future_creator@postgres:5432/future_creator
+      REDIS_URL: redis://redis:6379/0
+      MINIO_ENDPOINT: http://minio:9000
+    ports:
+      - "8000:8000"
+    command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
 
 volumes:
   postgres_data:

@@ -37,13 +37,30 @@ jobs:
       - name: Typecheck web app
         run: pnpm --filter web typecheck
 
+      - name: Build web app
+        run: pnpm --filter web build
+
+      - name: Run web tests (if present)
+        run: pnpm --filter web test --if-present
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Install API dependencies
-        run: pip install -r apps/api/requirements.txt
+        run: |
+          pip install -r apps/api/requirements.txt
+          pip install -r requirements-dev.txt
 
-      - name: Run smoke tests
-        run: pytest tests/smoke_api.py
+      - name: Lint Python (ruff)
+        run: ruff check apps tests scripts
+
+      - name: Typecheck Python (mypy)
+        run: mypy apps/api
+
+      - name: Run critical AI tests
+        run: pytest tests/test_ai_routes.py tests/test_ai_types.py tests/test_system_endpoints.py tests/smoke_flow.py
+
+      - name: Run pytest suite
+        run: pytest

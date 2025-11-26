@@ -1,10 +1,10 @@
 import { ReactElement } from 'react';
-import { ResumeData } from '@/lib/resume';
+import { ResumeSchema } from '@future-creator/types/resume';
 
 export type TemplateKey = 'clean' | 'modern' | 'compact';
 
 export interface TemplateDocumentProps {
-  resume: ResumeData;
+  resume: ResumeSchema;
 }
 
 export type TemplateRenderer = (props: TemplateDocumentProps) => ReactElement;

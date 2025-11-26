@@ -131,7 +131,10 @@ def _detect_locale(payload: dict, fallback: str = "en") -> str:
         for field in ("name", "title", "email", "phone", "location")
     )
     for link in basics.get("links", []):
-        text_parts.extend([link.get("label", ""), link.get("url", "")])
+        if isinstance(link, str):
+            text_parts.append(link)
+        elif isinstance(link, dict):
+            text_parts.extend([link.get("label", ""), link.get("url", "")])
     text_parts.append(payload.get("summary", ""))
     for section in payload.get("experience", []):
         text_parts.extend(
@@ -159,9 +162,54 @@ def _detect_locale(payload: dict, fallback: str = "en") -> str:
     return fallback
 
 
+def _fallback_summary(
+    raw: dict,
+    basics: dict,
+    experience_items: List[dict],
+    project_items: List[dict],
+) -> str:
+    candidates = [
+        raw.get("summary"),
+        basics.get("summary"),
+        basics.get("headline"),
+        raw.get("headline"),
+        raw.get("about"),
+    ]
+    for candidate in candidates:
+        text = _to_str(candidate)
+        if text:
+            return text
+    for exp in experience_items:
+        bullets = exp.get("bullets") or []
+        if bullets:
+            return bullets[0]
+    for project in project_items:
+        if project.get("impact"):
+            return project["impact"]
+        bullets = project.get("bullets") or []
+        if bullets:
+            return bullets[0]
+    return ""
+
+
+def _enrich_skills(
+    explicit_skills: List[str],
+    experience_items: List[dict],
+    project_items: List[dict],
+) -> List[str]:
+    if explicit_skills:
+        return explicit_skills
+    derived: List[str] = []
+    for exp in experience_items:
+        derived.extend(exp.get("tech", []))
+    for project in project_items:
+        derived.extend(project.get("tech", []))
+    return _dedupe_strings(derived)
+
+
 def normalize_resume(raw: dict, locale: str = "en") -> ResumeSchema:
     """Normalize a loosely structured resume payload into ResumeSchema."""
-    basics = raw.get("basics", {}) or {}
+    basics_raw = raw.get("basics", {}) or {}
     experience_items = []
     for item in raw.get("experience", []) or []:
         entry = item or {}
@@ -170,11 +218,15 @@ def normalize_resume(raw: dict, locale: str = "en") -> ResumeSchema:
             bullets = split_bullets(bullets_source)
         else:
             bullets = _dedupe_strings(bullets_source)
+        if not bullets:
+            fallback = split_bullets(_to_str(entry.get("description")))
+            if fallback:
+                bullets = fallback
         tech = _dedupe_strings(entry.get("tech"))
         experience_items.append(
             {
-                "company": _to_str(entry.get("company")),
-                "role": _to_str(entry.get("role")),
+                "company": _to_str(entry.get("company") or entry.get("employer") or entry.get("organization")),
+                "role": _to_str(entry.get("role") or entry.get("title") or entry.get("position")),
                 "start": normalize_date(entry.get("start")),
                 "end": normalize_date(entry.get("end")),
                 "bullets": bullets,
@@ -190,13 +242,15 @@ def normalize_resume(raw: dict, locale: str = "en") -> ResumeSchema:
             bullets = split_bullets(bullets_source)
         else:
             bullets = _dedupe_strings(bullets_source)
+        if not bullets:
+            bullets = split_bullets(_to_str(entry.get("description")))
         project_items.append(
             {
-                "name": _to_str(entry.get("name")),
+                "name": _to_str(entry.get("name") or entry.get("title")),
                 "url": _to_str(entry.get("url")),
                 "bullets": bullets,
                 "tech": _dedupe_strings(entry.get("tech")),
-                "impact": _to_str(entry.get("impact")),
+                "impact": _to_str(entry.get("impact") or entry.get("description")),
             }
         )
 
@@ -212,22 +266,25 @@ def normalize_resume(raw: dict, locale: str = "en") -> ResumeSchema:
             }
         )
 
-    basics_links = _dedupe_strings(basics.get("links"))
+    basics_links = _dedupe_strings(basics_raw.get("links"))
+    explicit_skills = _dedupe_strings(raw.get("skills"))
+    enriched_skills = _enrich_skills(explicit_skills, experience_items, project_items)
+    summary_value = _fallback_summary(raw, basics_raw, experience_items, project_items)
 
     normalized = {
         "basics": {
-            "name": _to_str(basics.get("name")),
-            "title": _to_str(basics.get("title")),
-            "email": _to_str(basics.get("email")),
-            "phone": _to_str(basics.get("phone")),
-            "location": _to_str(basics.get("location")),
+            "name": _to_str(basics_raw.get("name")),
+            "title": _to_str(basics_raw.get("title")),
+            "email": _to_str(basics_raw.get("email")),
+            "phone": _to_str(basics_raw.get("phone")),
+            "location": _to_str(basics_raw.get("location")),
             "links": basics_links,
         },
-        "summary": _to_str(raw.get("summary")),
+        "summary": summary_value,
         "experience": experience_items,
         "projects": project_items,
         "education": education_items,
-        "skills": _dedupe_strings(raw.get("skills")),
+        "skills": enriched_skills,
     }
     normalized["locale"] = _detect_locale(normalized, (locale or "en").lower())
     return ResumeSchema(**normalized)
