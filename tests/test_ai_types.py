@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 from apps.api.models import (
-    LinkedInFormatRequest,
-    LinkedInFormatResponse,
+    Link,
+    LinkedInProfileRequest,
+    LinkedInProfileResponse,
     PlanRequest,
     PlanResponse,
     PlanTask,
     ResumeSchema,
+    RewriteAlternative,
+    RewriteRequest,
+    RewriteResponse,
     RubricItem,
     ScoreRequest,
     ScoreResponse,
+    Suggestion,
 )
 
 
@@ -45,11 +50,11 @@ def test_score_models_accept_data():
         score=72,
         rubric=[rubric_item],
         missingKeywords=["OKR"],
-        suggestions=["Highlight roadmap ownership."],
+        suggestions=[Suggestion(field="experience", message="Highlight roadmap ownership.")],
     )
 
-    assert request.model_dump().keys() == {"resume", "targetRole", "locale"}
-    assert response.model_dump().keys() == {
+    assert set(request.model_dump(by_alias=True).keys()) == {"resume", "targetRole", "locale"}
+    assert set(response.model_dump(by_alias=True).keys()) == {
         "score",
         "rubric",
         "missingKeywords",
@@ -60,29 +65,60 @@ def test_score_models_accept_data():
 
 def test_plan_models_accept_data():
     resume = sample_resume()
-    task = PlanTask(title="Research competitor tools")
+    task = PlanTask(
+        id="plan30-1",
+        title="Research competitor tools",
+        description="Audit market",
+        deliverable="Comparison brief",
+        focusArea="market",
+        links=[Link(title="Benchmarks", url="https://example.com/benchmarks")],
+    )
     request = PlanRequest(resume=resume, goal="AI Product Lead", timeBudgetPerWeek=5)
     response = PlanResponse(
         plan30=[task],
         plan60=[],
         plan90=[],
-        resources=["https://product.example.com"],
+        resources=[Link(title="Resource", url="https://product.example.com")],
     )
 
-    assert request.timeBudgetPerWeek == 5
+    assert request.time_budget_per_week == 5
     assert response.plan30[0].title == "Research competitor tools"
-    assert response.resources == ["https://product.example.com"]
+    assert response.resources[0].url == "https://product.example.com"
 
 
-def test_linkedin_format_models_accept_data():
+def test_linkedin_profile_models_accept_data():
     resume = sample_resume()
-    request = LinkedInFormatRequest(resume=resume, locale=None)
-    response = LinkedInFormatResponse(
-        about="Product leader passionate about AI.",
-        experiences=[],
-        projects=[],
-        headline="AI Product Lead",
+    request = LinkedInProfileRequest(resume=resume, locale="vi")
+    response = LinkedInProfileResponse(
+        profile={
+            "headlineEn": {"text": "Product leader"},
+            "headlineVi": {"text": "Quản lý sản phẩm"},
+            "aboutEn": {"text": "English summary"},
+            "aboutVi": {"text": "Tóm tắt tiếng Việt"},
+            "experienceEn": [],
+            "experienceVi": [],
+            "skillsEn": ["Leadership"],
+            "skillsVi": ["Lãnh đạo"],
+        }
     )
 
-    assert request.locale is None
-    assert response.model_dump().keys() == {"about", "experiences", "projects", "headline"}
+    assert request.locale == "vi"
+    profile = response.profile
+    assert profile.headline_en.text.startswith("Product")
+    assert profile.headlineVi.text
+    assert profile.skillsVi == ["Lãnh đạo"]
+
+
+def test_rewrite_models_accept_data():
+    resume = sample_resume()
+    request = RewriteRequest(section="summary", text="Building AI products.", targetRole="PM", locale="en")
+    alternative = RewriteAlternative(
+        id="alt-1",
+        label="More impact",
+        text="Drove AI launches that lifted engagement by 20%.",
+        rationale="Highlights metric and ownership.",
+    )
+    response = RewriteResponse(alternatives=[alternative])
+
+    assert request.section == "summary"
+    assert response.alternatives[0].label == "More impact"

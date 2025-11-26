@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ResumeData } from '@/lib/resume';
-import { TemplateKey } from '@/components/templates/types';
+import type { TemplateKey } from '@/lib/templates';
 
 interface ExportPayload {
   resume: ResumeData;
@@ -19,5 +19,5 @@ export async function POST(request: Request) {
 
   const fakeDownloadUrl = `https://example.com/resume/${payload.template}-${Date.now()}.pdf`;
 
-  return NextResponse.json({ downloadUrl: fakeDownloadUrl });
+  return NextResponse.json({ download_url: fakeDownloadUrl });
 }

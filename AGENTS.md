@@ -1,343 +1,213 @@
-# PRD — “CV Craft” (AI Resume & LinkedIn Optimizer)
-**Status:** v1 (Solo-founder build plan)
-**Scope:** Cross-platform PWA (web-first). Minimal API + workers. AI feedback + career advisor + LinkedIn publish helper.
-**Note:** Unlike the reference video, this repo starts with **no prior docs**. Any step that says “list and read files in /docs” must instead **create the file if missing** with the minimal template below.
+# AGENTS — Future Creator / CV Craft (v2, collaborative)
+
+This repo hosts **Future Creator – CV Craft**, an AI-powered Resume & LinkedIn Optimizer.
+
+> Goal: turn raw experience (manual input, LinkedIn export, old PDF/DOCX) into a **polished CV** and a **goal-aligned LinkedIn-style profile**, with **actionable AI feedback** and a **30/60/90-day career plan**, optimized for both global use and the Vietnamese market.
+
+Unlike the previous version of this file, **agents are now collaborative**.  
+They **must share information via the `/docs` folder** and keep these docs in sync with the code.
 
 ---
 
-## 1) Overview & Goal
-Build a fast, privacy-first AI tool that turns raw experience (manual input, LinkedIn export, old PDF/DOCX) into a **polished CV** and **goal-aligned LinkedIn profile**, with **actionable AI feedback** and a **career plan**. Web-first (Next.js PWA), later mobile shell if needed.
+## 1. Core Product Scope
 
-**Primary User Stories**
-- “Paste my LinkedIn export → get a clean CV PDF in <10s.”
-- “Upload my old resume → improve bullets, add metrics, fix structure.”
-- “I choose a goal (e.g., ‘SWE intern’, ‘AI competition’) → get a 30/60/90-day plan and gaps to close.”
-- “Create LinkedIn sections from my CV data → I can paste into LinkedIn quickly.”
+High-level capabilities (derived from the original PRD and refined for collaboration):
 
----
+1. **Input sources**
+   - Manual forms for all resume sections.
+   - LinkedIn Data Export (ZIP/JSON/CSV) upload.
+   - Resume file upload (PDF/DOCX) with text extraction.
 
-## 2) Success Criteria (Definition of Done)
-- **TTF (time-to-first-PDF)**: <10s with sample data; <60s typical.
-- **AI CV Score** appears with a rubric (clarity, impact, quantification, ATS keywords, formatting); score reliably improves after edits.
-- **Importers**: LinkedIn Data Export (JSON/CSV/ZIP), PDF/DOCX; manual forms.
-- **Templates**: 3–5 professional themes; bilingual (EN/VI); A4 + US Letter.
-- **Exports**: PDF + PNG preview; Markdown (for GitHub profile README).
-- **Privacy**: No training on user data; redaction of PII in LLM calls; clear data retention (default 30 days, user-adjustable).
-- **Payments**: Basic Pro plan ($9/mo) with premium features (deep feedback, goal planner, premium templates).
+2. **Normalization**
+   - All inputs map into a canonical `ResumeSchema` JSON shared across backend, frontend, and AI.
 
----
+3. **AI features**
+   - **Resume Score**: a rubric-based score with criteria like clarity, impact, keywords, metrics, and format.
+   - **Career Planner**: 30/60/90-day plan, project ideas, and learning resources based on the user’s goal.
+   - **LinkedIn Formatter**: generates About, Experience, Projects, and Headline snippets in English and Vietnamese.
 
-## 3) Non-Goals
-- No direct scraping of live LinkedIn profiles without explicit user exports or OAuth.
-- No ATS job application submitter (out of scope for v1).
-- No real-time recruiter marketplace.
+4. **Templates & Export**
+   - 3–5 professional resume templates.
+   - Output: PDF (A4/Letter), PNG preview, and optionally Markdown for GitHub profile.
 
----
+5. **UX**
+   - A clean **3-step flow**: **Import → Improve → Export**.
+   - Live editor for sections and bullets, template picker, AI score and suggestions, dark mode, responsive layout.
 
-## 4) Tech Stack & Conventions
-- **Frontend:** Next.js + React + Tailwind + react-pdf; Zustand for state.
-- **Backend:** FastAPI (Python) + Uvicorn; Pydantic models for strict schema.
-- **Workers/Queue:** Redis + RQ/Celery (PDF rendering, OCR if needed).
-- **DB/Storage:** Postgres (Supabase) + S3-compatible (MinIO) for uploads.
-- **Auth:** Clerk or Firebase (Google + email magic link).
-- **AI:** OpenAI Chat/Assistants with **function calling**; all tools return structured JSON.
-- **Analytics & Errors:** PostHog + Sentry.
-- **Style:** TypeScript everywhere on FE; Black/ruff for Python; ESLint/Prettier for JS/TS.
-- **API responses:** JSON only; snake_case on server; camelCase on client mapping layer.
+6. **Privacy & VN context**
+   - No training on user data; PII redacted in LLM calls.
+   - Flows and copy that help Vietnamese users adopt LinkedIn or share a public CV-style profile even without LinkedIn.
 
 ---
 
-## 5) Architecture (Flow)
-1. **User action**: choose input source: *Manual*, *LinkedIn Export*, *Upload PDF/DOCX*.
-2. **Import/Parse** → **ResumeSchema** (normalized JSON).
-3. **AI RecruiterCritic** → rubric + **score** + keyword gaps + suggested edits.
-4. **User edits** in live **Editor** (sections, bullets, ordering, locale).
-5. **AI MentorPlanner** (goal-aware) → 30/60/90-day plan; project ideas.
-6. **AI LinkedInFormatter** → About/Experience/Projects blocks ready to paste.
-7. **Export** → PDF/PNG/Markdown. Pro features behind Stripe/MoMo.
-8. **Telemetry** (PostHog) + error capture (Sentry).
+## 2. Collaboration Rules
+
+All agents must follow these rules:
+
+1. **Always read before acting**
+   - Read `AGENTS.md` (this file) before every new task.
+   - Read `/docs/schema.md`, `/docs/api_contracts.md`, `/docs/runbook.md`, and `/docs/privacy.md` if relevant.
+   - If a referenced doc is missing, create it with a minimal but correct template.
+
+2. **Shared decision log**
+   - Use `/docs/decisions.md` as a shared **Architecture & Product Decisions log**.
+   - Every non-trivial change (API, schema, UX flow, prompts) must add an entry:
+     - `Decision #N: <title>`
+     - `Context`
+     - `Decision`
+     - `Consequences`
+
+3. **Changelog**
+   - Use `/docs/changelog.md` to record high-level changes after major PRs:
+     - `Date`
+     - `Agent`
+     - `Summary of changes`
+     - `Impact on other agents`
+
+4. **Respect contracts**
+   - Backend contracts live in `/docs/api_contracts.md`.
+   - JSON structures live in `/docs/schema.md`.
+   - Do not break these without updating the docs and logging a decision.
+
+5. **Tests & CI**
+   - Any feature or fix should be accompanied by tests.
+   - Do not silence failing tests without a clearly written reason in `/docs/decisions.md`.
 
 ---
 
-## 6) Folder Layout (initial)
-```
-/ (repo root)
-├─ apps/
-│  ├─ web/                    # Next.js app
-│  │  ├─ app/                 # routes
-│  │  ├─ components/          # UI components
-│  │  ├─ lib/                 # client helpers
-│  │  └─ styles/
-│  ├─ api/                    # FastAPI service
-│  │  ├─ main.py
-│  │  ├─ routers/
-│  │  ├─ models/              # Pydantic
-│  │  ├─ services/
-│  │  └─ workers/
-│  └─ worker/                 # Celery/RQ workers (optional split)
-├─ packages/
-│  ├─ types/                  # shared TS types + JSON schema
-│  └─ ui/                     # shared UI
-├─ infra/
-│  ├─ docker-compose.yml      # postgres, redis, minio
-│  └─ tmuxp/                  # dev.yaml
-├─ docs/
-│  ├─ schema.md               # generated by Agent 3 if missing
-│  ├─ api_contracts.md        # generated by Agent 3 if missing
-│  ├─ runbook.md              # generated by Agent 1 if missing
-│  └─ privacy.md              # generated by Agent 11 if missing
-├─ .env.local.example
-├─ README.md
-└─ LICENSE
-```
+## 3. Agent Overview (6 Agents)
+
+### Agent A — Product Architect & Coordinator
+
+**Mission:** keep the product cohesive, maintain the PRD, and break down work for other agents.
+
+**Main responsibilities**
+- Maintain this `AGENTS.md` file and high-level product docs.
+- Keep `/docs/schema.md` and `/docs/api_contracts.md` consistent with the actual code (with help from other agents).
+- Align features with the 3-step flow: Import → Improve → Export.
+- Prioritize tasks and write clear TODOs for Agents B–F.
+
+**Outputs**
+- Updated docs in `/docs`.
+- Clear TODO lists grouped by agent.
+- Decisions recorded in `/docs/decisions.md`.
 
 ---
 
-## 7) API Contracts (frozen for v1)
-> If `/docs/api_contracts.md` is missing, **Agent 3** must create it from this section verbatim.
+### Agent B — Backend & API Engineer
 
-### 7.1 `POST /api/import/linkedin-export`
-Input: multipart form-data: `file` (ZIP/JSON/CSV exported by LinkedIn)  
-Response: `{ resume: ResumeSchema }`
+**Mission:** implement and maintain the FastAPI backend and data models.
 
-### 7.2 `POST /api/import/resume-file`
-Input: multipart: `file` (PDF or DOCX)  
-Response: `{ resume: ResumeSchema, quality: { textExtracted: boolean, ocrUsed: boolean } }`
+**Main responsibilities**
+- Implement all API routes described in `/docs/api_contracts.md`:
+  - Import endpoints, resume scoring, advice plan, LinkedIn formatter, export PDF, templates, auth/billing stubs.
+- Maintain Pydantic models for `ResumeSchema` and related types.
+- Integrate with Postgres, Redis, and worker queues as needed.
+- Ensure error handling follows the standard error shape.
 
-### 7.3 `POST /api/resume/score`
-Input: `{ resume: ResumeSchema, targetRole: string, locale?: 'en'|'vi' }`  
-Response: `{ score: number (0..100), rubric: Rubric[], missingKeywords: string[], suggestions: Suggestion[] }`
-
-### 7.4 `POST /api/advice/plan`
-Input: `{ resume: ResumeSchema, goal: string, timeBudgetPerWeek?: number }`  
-Response: `{ plan30: Task[], plan60: Task[], plan90: Task[], resources: Link[] }`
-
-### 7.5 `POST /api/linkedin/format`
-Input: `{ resume: ResumeSchema, locale?: 'en'|'vi' }`  
-Response: `{ about: string, experiences: string[], projects: string[], headline: string }`
-
-### 7.6 `POST /api/export/pdf`
-Input: `{ resume: ResumeSchema, templateId: string, paper: 'A4'|'Letter', locale?: 'en'|'vi' }`  
-Response: `{ url: string }`  // pre-signed URL valid ≥ 2 minutes
-
-### 7.7 `GET /api/templates`
-Response: `{ templates: TemplateMeta[] }`
-
-### 7.8 Auth & Billing (stubs for v1)
-- `POST /api/auth/session` (Clerk/Firebase wrapper)
-- `POST /api/billing/checkout` → Stripe/MoMo session URL
-
-**Error Shape (all routes):**
-```json
-{ "error": { "code": "bad_request|timeout|upstream", "message": "..." } }
-```
+**Outputs**
+- Working API endpoints with tests.
+- Updated backend tests under `tests/`.
+- Notes about any backend architectural decisions in `/docs/decisions.md`.
 
 ---
 
-## 8) JSON Schemas (essential)
-> If `/docs/schema.md` is missing, **Agent 3** must create it and include:
+### Agent C — Frontend & UX Engineer
 
-```json
-// ResumeSchema (abridged)
-{
-  "basics": {
-    "name": "", "title": "", "email": "", "phone": "", "location": "", "links": []
-  },
-  "summary": "",
-  "experience": [{
-    "company": "", "role": "", "start": "YYYY-MM", "end": "YYYY-MM|null",
-    "bullets": ["..."], "tech": ["..."]
-  }],
-  "projects": [{
-    "name": "", "url": "", "bullets": ["..."], "tech": ["..."], "impact": ""
-  }],
-  "education": [{
-    "school": "", "degree": "", "start": "YYYY", "end": "YYYY"
-  }],
-  "skills": ["Python","SQL","..."],
-  "locale": "en"
-}
-```
+**Mission:** build a delightful Next.js + Tailwind UI.
 
-**Rubric** item:
-```json
-{ "criterion": "impact|clarity|keywords|format|quantification",
-  "score": 0, "max": 20, "comment": "..." }
-```
+**Main responsibilities**
+- Implement the 3-step flow UI with:
+  - Import screens (forms + file upload).
+  - Improve screen (editor, AI score, suggestions).
+  - Export screen (template picker, preview, download).
+- Integrate with backend APIs using typed clients.
+- Ensure responsive design, accessibility, and dark mode.
+- Provide clear error states and loading states.
+
+**Outputs**
+- Next.js pages and components under `apps/web`.
+- Reusable components under `packages/ui`.
+- Screenshots or descriptions of user flows documented in `/docs/changelog.md` entries.
 
 ---
 
-## 9) Environment Variables
-- `OPENAI_API_KEY` — server only
-- `DATABASE_URL` — Postgres
-- `REDIS_URL` — Celery/RQ
-- `STORAGE_URL`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` — S3/MinIO
-- `NEXT_PUBLIC_POSTHOG_KEY`, `SENTRY_DSN`
-- `CLERK_*` or `FIREBASE_*`
-- `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` (or `MOMO_*`)
+### Agent D — AI & Scoring/Planner Specialist
 
-Never expose server secrets to client. Provide `.env.local.example` with placeholders.
+**Mission:** design and maintain robust prompts and logic for AI features.
 
----
+**Main responsibilities**
+- Implement `/api/resume/score` and `/api/advice/plan` logic and prompts.
+- Align outputs with the rubric and contracts in `/docs/schema.md` and `/docs/api_contracts.md`.
+- Make feedback actionable and deterministic enough for the UI.
+- Ensure support for different goals and locales (EN/VN).
 
-## 10) UX Requirements
-- Clean, accessible, **dark theme** option; keyboard navigation; focus rings.
-- 3-step flow with clear status: **Import → Improve → Export**.
-- Editor supports **add/remove/reorder** sections, inline bullet editing, locale toggle.
-- Gamify with **AI CV Score** and “what changed” diff.
-- Shareable **before/after** image; **copy link** to public (ephemeral) preview.
-- Prevent double submit; spinners and toasts; clear errors.
+**Outputs**
+- Prompt templates and AI integration code.
+- Tests that validate parsing and structure of AI responses.
+- Documented prompt patterns and guidelines in `/docs/decisions.md`.
 
 ---
 
-## 11) Privacy & Security
-- No long-term retention by default: purge inactive user data after **30 days** (configurable).
-- Redact emails/phones before LLM calls; never send secrets or raw files to models.
-- Signed URLs for downloads; all uploads virus-scanned (basic MIME + size limits).
-- CSP default-src 'self'; connect-src only to API endpoints and model hosts.
-- Provide `/docs/privacy.md` with human-readable policy (Agent 11 creates if missing).
+### Agent E — Import, Parser & Templates
+
+**Mission:** turn messy real-world inputs into clean `ResumeSchema` and export high-quality documents.
+
+**Main responsibilities**
+- Implement robust parsers for:
+  - LinkedIn export files.
+  - PDF and DOCX resumes (with optional OCR as needed).
+  - Manual form submissions from the frontend.
+- Normalize data (dates, skills, languages) according to `ResumeSchema`.
+- Build and maintain 3–5 react-pdf resume templates (EN/VN, A4/Letter).
+- Optimize export performance and signed URL handling.
+
+**Outputs**
+- Parsing modules and tests.
+- Template components.
+- Any schema extensions documented in `/docs/schema.md` + `/docs/decisions.md`.
 
 ---
 
-## 12) Agent Work Plan (12 Agents, zero cross-talk)
-**Important:** Each agent works from this PRD. If a referenced file in `/docs` is missing, **create it** with a minimal, correct template, then proceed.
+### Agent F — DevOps, QA & DX
 
-### Agent 1 — Repo & Tooling
-**Tasks**
-- Scaffold monorepo (`apps/web`, `apps/api`, `packages/types`, `infra`).
-- Add ESLint/Prettier, ruff/black; Git hooks (lint-staged).
-- Create `/docs/runbook.md` with dev commands and tmux instructions.
-**DoD**
-- `npm run dev` (web) + `uvicorn apps.api.main:app --reload` both run.
-- `docker compose up -d postgres redis minio` works; healthchecks pass.
+**Mission:** keep the project easy to run and safe to change.
 
-### Agent 2 — Auth & Users
-**Tasks**
-- Integrate Clerk/Firebase; server-side session check middleware.
-- DB tables: `users`, `resumes`, `revisions`, `payments`.
-- Seed script for local testing.
-**DoD**
-- Sign-in flow works; `userId` available in API; resumes persist per user.
+**Main responsibilities**
+- Maintain Docker and local development setup (Postgres, Redis, MinIO, etc.).
+- Configure CI (GitHub Actions) to run linters, type-checkers, and tests.
+- Add smoke tests and basic end-to-end checks using fixtures.
+- Monitor and improve error handling, logging, and performance budgets.
 
-### Agent 3 — Schema & Contracts
-**Tasks**
-- Define **ResumeSchema** (Pydantic + TS types). Create `/docs/schema.md`.
-- Freeze API per section 7; generate `/docs/api_contracts.md` from here.
-**DoD**
-- Type-safe mapping on FE/BE; contracts match tests.
-
-### Agent 4 — Importers
-**Tasks**
-- `/api/import/linkedin-export` (ZIP/JSON/CSV). Parse, map to schema.
-- `/api/import/resume-file` (PDF/DOCX) using text extraction; optional OCR.
-- Manual input forms (client) → schema JSON.
-**DoD**
-- Given sample exports and PDFs, API returns valid `ResumeSchema` ≥95% fields filled.
-
-### Agent 5 — Parser & Normalizer
-**Tasks**
-- Clean/normalize dates, titles, dedupe skills, split bullets.
-- Language detection (EN/VI) → set `locale`.
-**DoD**
-- Deterministic mapping; unit tests for tricky inputs.
-
-### Agent 6 — Templates & Export
-**Tasks**
-- Build 3–5 resume templates (react-pdf). EN/VI layout variants.
-- `/api/export/pdf` worker (queue + signed URL). PNG preview endpoint.
-**DoD**
-- A4/Letter render at 300dpi; p95 render <5s; CLS-safe previews.
-
-### Agent 7 — Editor & Flow
-**Tasks**
-- 3-step UI (Import → Improve → Export) with state persistence.
-- Section add/remove/reorder; inline bullet editing; template picker.
-**DoD**
-- Full happy-path without AI; autosave revisions; mobile responsive.
-
-### Agent 8 — RecruiterCritic (Score & Feedback)
-**Tasks**
-- Implement `/api/resume/score` using LLM + rubric from §8.
-- Return `{score, rubric[], missingKeywords[], suggestions[]}`.
-**DoD**
-- Score reproducible (±3 across runs with same seed); suggestions actionable.
-
-### Agent 9 — MentorPlanner (Goals → Plan)
-**Tasks**
-- `/api/advice/plan` to produce 30/60/90-day plan; project ideas; resources (EN/VI aware).
-**DoD**
-- Plans fit the goal context and reflect gaps found in ResumeSchema.
-
-### Agent 10 — LinkedInFormatter
-**Tasks**
-- `/api/linkedin/format` → “About”, “Experiences”, “Projects”, “Headline” strings.
-- Client UI to copy/paste; explain where to paste each block.
-**DoD**
-- English and Vietnamese output; avoids banned words and first-person options toggle.
-
-### Agent 11 — Payments, Analytics & Privacy Docs
-**Tasks**
-- Stripe (global) + optional MoMo/ZaloPay (VN) stubs; Pro gating on client.
-- PostHog events; Sentry; `/docs/privacy.md` minimal policy page.
-**DoD**
-- Checkout opens and returns success; events visible; errors captured.
-
-### Agent 12 — QA & Code Reviewer
-**Tasks**
-- Add `tests/smoke.test.ts` (web) and `tests/test_api.py` (API).
-- Validate routes, timeouts, and error mapping; verify no client-leaked secrets.
-- Accessibility pass (Lighthouse a11y ≥ 90); keyboard traps fixed.
-**DoD**
-- CI passes; README updated with troubleshooting; defects ticketed.
+**Outputs**
+- Updated `infra/` configs and `.github/workflows/`.
+- Passing CI pipelines.
+- Updated `/docs/runbook.md` with precise dev commands and troubleshooting tips.
+- Entries in `/docs/changelog.md` describing DX improvements.
 
 ---
 
-## 13) Minimal Runbook (for /docs/runbook.md)
-**Dev startup**
-```bash
-docker compose up -d postgres redis minio
-# Web
-npm run dev --prefix apps/web
-# API
-uvicorn apps.api.main:app --reload --port 8000
-# Worker (if split)
-celery -A apps.api.workers.celery_app worker -l info
-```
-**Seed & test**
-```bash
-python scripts/seed.py
-pytest -q
-```
+## 4. Acceptance Criteria (high-level)
 
-**tmux (6-pane) suggestion**
-- Pane1: web dev server
-- Pane2: api server
-- Pane3: worker
-- Pane4: db/logs
-- Pane5: tests/watch
-- Pane6: agents sandbox (manual calls to scoring/plan/format endpoints)
+The project is considered **v1 complete** when:
+
+1. A new user can:
+   - Start the stack locally using the runbook.
+   - Import their data (manual, LinkedIn export, or resume file).
+   - See their resume normalized and editable.
+   - Receive an AI score and actionable suggestions.
+   - Get a 30/60/90-day plan aligned with their goal.
+   - Export a good-looking PDF in at least one template.
+   - Generate LinkedIn-ready text in EN/VN.
+
+2. Tests and CI:
+   - Unit tests for core modules pass.
+   - Smoke tests cover the main flow described above.
+   - CI runs on each pull request.
+
+3. Docs:
+   - `AGENTS.md`, `schema.md`, `api_contracts.md`, `runbook.md`, `decisions.md`, and `changelog.md` exist and are reasonably up to date.
 
 ---
 
-## 14) Acceptance Demos
-- **Demo A:** Upload LinkedIn export → PDF in <10s → change template → re-export.
-- **Demo B:** Upload old PDF → AI feedback (score + suggested edits) → edit bullets → score improves.
-- **Demo C:** Pick goal “SWE intern” → see 30/60/90-day plan and missing keywords.
-- **Demo D:** Generate LinkedIn sections → copy/paste UX with guidance.
-- **Demo E:** Paywall test: premium template + deep feedback behind checkout.
-
----
-
-## 15) Risks & Mitigations
-- **Parsing variability:** Provide manual override UI; log anonymized metrics.
-- **LLM cost spikes:** Rate limiting; cache; summarize before full runs.
-- **Legal/ToS:** Prefer user-provided exports/OAuth; document clearly.
-- **Performance:** Queue long tasks; pre-generate previews; measure p95 end-to-end.
-
----
-
-## 16) Glossary
-- **ResumeSchema:** Canonical JSON structure used across all templates and AI tools.
-- **Rubric:** Weighted criteria for CV evaluation (max 100).
-- **Plan:** Structured 30/60/90-day recommendations with tasks and resources.
-- **TemplateMeta:** `{ id, name, locales, paperSizes }`.
+*End of AGENTS v2.*

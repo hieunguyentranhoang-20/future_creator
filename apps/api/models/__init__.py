@@ -1,26 +1,65 @@
 """Pydantic models shared across the API service."""
 
 from .ai import (
+    Link,
+    LinkedInAbout,
+    LinkedInExperienceItem,
+    LinkedInHeadline,
+    LinkedInProfile,
+    LinkedInProfileRequest,
+    LinkedInProfileResponse,
     LinkedInFormatRequest,
     LinkedInFormatResponse,
     PlanRequest,
     PlanResponse,
     PlanTask,
+    ResumeScoreRequest,
+    ResumeScoreResponse,
+    RewriteAlternative,
+    RewriteRequest,
+    RewriteResponse,
     RubricItem,
     ScoreRequest,
     ScoreResponse,
+    Suggestion,
+)
+from .export import (
+    ExportPdfRequest,
+    ExportPdfResponse,
+    TemplateListResponse,
+    TemplateMeta,
 )
 from .resume import ResumeSchema, Rubric as ResumeRubric
+
+Rubric = ResumeRubric
 
 __all__ = [
     "ResumeSchema",
     "ResumeRubric",
+    "Rubric",
+    "ResumeScoreRequest",
+    "ResumeScoreResponse",
     "RubricItem",
+    "Suggestion",
     "ScoreRequest",
     "ScoreResponse",
     "PlanTask",
     "PlanRequest",
     "PlanResponse",
+    "Link",
+    "RewriteRequest",
+    "RewriteResponse",
+    "RewriteAlternative",
     "LinkedInFormatRequest",
     "LinkedInFormatResponse",
+    "LinkedInProfileRequest",
+    "LinkedInProfileResponse",
+    "LinkedInProfile",
+    "LinkedInHeadline",
+    "LinkedInAbout",
+    "LinkedInExperienceItem",
+    "TemplateMeta",
+    "TemplateListResponse",
+    "ExportPdfRequest",
+    "ExportPdfResponse",
 ]

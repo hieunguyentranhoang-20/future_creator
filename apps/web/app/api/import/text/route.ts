@@ -21,10 +21,7 @@ export async function POST(request: Request) {
 
   const imported = {
     ...sampleResume,
-    basics: {
-      ...sampleResume.basics,
-      summary: summary || sampleResume.basics.summary
-    }
+    summary: summary || sampleResume.summary
   };
 
   return NextResponse.json({ resume: imported });

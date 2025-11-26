@@ -9,8 +9,7 @@ from typing import Dict, List, Tuple
 
 from fastapi import HTTPException, UploadFile
 
-from apps.api.models import ResumeSchema
-from apps.api.services.normalize import normalize_resume, split_bullets
+from apps.api.services.normalize import split_bullets
 
 SECTION_HEADERS = {"summary", "experience", "projects", "education", "skills"}
 
@@ -135,12 +134,13 @@ def _parse_experience_block(lines: List[str]) -> dict:
             tech = [part.strip() for part in line.split(":", 1)[-1].split(",")]
         else:
             bullets.append(line)
+    bullets_list = split_bullets("\n".join(bullets))
     return {
         "company": company,
         "role": role,
         "start": start,
         "end": end,
-        "bullets": "\n".join(bullets),
+        "bullets": bullets_list,
         "tech": tech,
     }
 
@@ -157,7 +157,7 @@ def _parse_projects(lines: List[str]) -> List[dict]:
                 parts = re.split(r"\s*\|\s*", header)
                 name = parts[0].strip() if parts else header.strip()
                 url = parts[1].strip() if len(parts) > 1 else ""
-                bullets = "\n".join(buffer[1:])
+                bullets = split_bullets("\n".join(buffer[1:]))
                 items.append({"name": name, "url": url, "bullets": bullets, "tech": []})
                 buffer = []
             continue
@@ -198,8 +198,8 @@ def _parse_skills(lines: List[str]) -> List[str]:
     return results
 
 
-async def parse_resume_file(upload: UploadFile) -> Tuple[ResumeSchema, Dict[str, bool]]:
-    """Parse a PDF or DOCX resume and return normalized ResumeSchema with quality flags."""
+async def parse_resume_file(upload: UploadFile) -> Tuple[dict, Dict[str, bool]]:
+    """Parse a PDF or DOCX resume and return a raw payload plus quality flags."""
     blob = await upload.read()
     if not blob:
         raise HTTPException(status_code=400, detail="Empty file.")
@@ -215,13 +215,15 @@ async def parse_resume_file(upload: UploadFile) -> Tuple[ResumeSchema, Dict[str,
 
     text_extracted = extracted and bool(text.strip())
     if not text_extracted:
-        resume = normalize_resume({})
         quality = {"textExtracted": False, "ocrUsed": False}
-        return resume, quality
+        return {}, quality
 
     sections = _chunk_sections(text)
     basics = _parse_header_section(sections.get("header", []))
     summary = "\n".join(sections.get("summary", [])).strip()
+    if not summary:
+        header_lines = [line.strip() for line in sections.get("header", []) if line.strip()]
+        summary = " ".join(header_lines[2:5]).strip()
     experience = _parse_experience(sections.get("experience", []))
     projects = _parse_projects(sections.get("projects", []))
     education = _parse_education(sections.get("education", []))
@@ -235,6 +237,5 @@ async def parse_resume_file(upload: UploadFile) -> Tuple[ResumeSchema, Dict[str,
         "education": education,
         "skills": skills,
     }
-    resume = normalize_resume(raw)
     quality = {"textExtracted": True, "ocrUsed": False}
-    return resume, quality
+    return raw, quality

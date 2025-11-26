@@ -3,7 +3,7 @@ import { ResumeData } from '@/lib/resume';
 
 export async function POST(request: Request) {
   const resume = (await request.json()) as ResumeData;
-  const words = resume.basics.summary.split(/\s+/).length;
+  const words = resume.summary.split(/\s+/).length;
   const experienceCount = resume.experience.length;
   const score = Math.min(100, 60 + experienceCount * 6 + (words > 60 ? 12 : 0));
 

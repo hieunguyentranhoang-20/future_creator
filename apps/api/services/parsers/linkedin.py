@@ -11,8 +11,7 @@ from zipfile import ZipFile
 
 from fastapi import HTTPException, UploadFile
 
-from apps.api.models import ResumeSchema
-from apps.api.services.normalize import normalize_resume, split_bullets
+from apps.api.services.normalize import split_bullets
 
 
 def _extract_date(node: Any) -> str | None:
@@ -87,6 +86,53 @@ def _extend_links(links: List[Any], value: Any) -> None:
     links.append(value)
 
 
+def _parse_projects(data: List[dict]) -> List[dict]:
+    projects: List[dict] = []
+    for row in data:
+        bullets_source = (
+            row.get("bullets")
+            or row.get("Highlights")
+            or row.get("description")
+            or row.get("Description")
+            or ""
+        )
+        bullets = (
+            split_bullets("\n".join(bullets_source))
+            if isinstance(bullets_source, list)
+            else split_bullets(bullets_source)
+        )
+        tech = row.get("tech") or row.get("Technologies") or row.get("skills") or []
+        if isinstance(tech, str):
+            tech = [part.strip() for part in tech.split(",") if part.strip()]
+        impact = row.get("impact") or row.get("Result") or ""
+        projects.append(
+            {
+                "name": row.get("name") or row.get("Title") or row.get("project", ""),
+                "url": row.get("url") or row.get("link") or row.get("Project Url", ""),
+                "bullets": bullets,
+                "tech": tech or [],
+                "impact": impact,
+            }
+        )
+    return projects
+
+
+def _parse_education(data: List[dict]) -> List[dict]:
+    education: List[dict] = []
+    for row in data:
+        start = row.get("startDate") or row.get("start") or row.get("Start Date")
+        end = row.get("endDate") or row.get("end") or row.get("End Date")
+        education.append(
+            {
+                "school": row.get("school") or row.get("schoolName") or row.get("School", ""),
+                "degree": row.get("degreeName") or row.get("degree") or row.get("Degree", ""),
+                "start": _extract_date(start),
+                "end": _extract_date(end),
+            }
+        )
+    return education
+
+
 def _parse_json_payload(blob: bytes) -> dict:
     payload = json.loads(blob.decode("utf-8"))
     if isinstance(payload, list) and payload and isinstance(payload[0], dict):
@@ -99,12 +145,12 @@ def _parse_json_payload(blob: bytes) -> dict:
     experience_data = payload.get("positions") or payload.get("experience") or []
     if not isinstance(experience_data, list):
         experience_data = []
-    projects = payload.get("projects") or []
-    if not isinstance(projects, list):
-        projects = []
-    education = payload.get("education") or payload.get("schools") or []
-    if not isinstance(education, list):
-        education = []
+    projects_data = payload.get("projects") or []
+    if not isinstance(projects_data, list):
+        projects_data = []
+    education_data = payload.get("education") or payload.get("schools") or []
+    if not isinstance(education_data, list):
+        education_data = []
     phone_numbers = basics.get("phoneNumbers")
     if isinstance(phone_numbers, list) and phone_numbers:
         first_number = phone_numbers[0]
@@ -141,8 +187,8 @@ def _parse_json_payload(blob: bytes) -> dict:
         },
         "summary": summary,
         "experience": _parse_positions(experience_data),
-        "projects": projects or [],
-        "education": education or [],
+        "projects": _parse_projects(projects_data),
+        "education": _parse_education(education_data),
         "skills": skills or [],
     }
 
@@ -181,8 +227,8 @@ def _parse_zip_payload(blob: bytes) -> dict:
     raise HTTPException(status_code=400, detail="Unsupported LinkedIn export archive.")
 
 
-async def parse_linkedin_export(upload: UploadFile) -> ResumeSchema:
-    """Parse and normalize a LinkedIn export file."""
+async def parse_linkedin_export(upload: UploadFile) -> dict:
+    """Parse a LinkedIn export file into a raw resume payload."""
     payload = await upload.read()
     if not payload:
         raise HTTPException(status_code=400, detail="Empty file.")
@@ -197,4 +243,4 @@ async def parse_linkedin_export(upload: UploadFile) -> ResumeSchema:
     else:
         raise HTTPException(status_code=400, detail="Unsupported LinkedIn export format.")
 
-    return normalize_resume(raw)
+    return raw

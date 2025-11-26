@@ -5,7 +5,7 @@ from __future__ import annotations
 import secrets
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..config import settings
 from ..telemetry import capture_event, capture_exception
@@ -22,18 +22,26 @@ router = APIRouter(prefix="/api/billing", tags=["billing"])
 class CheckoutRequest(BaseModel):
     """Input payload when a user initiates checkout."""
 
-    plan_id: str = Field(default="pro-monthly", description="Identifier of the plan to purchase.")
-    customer_email: str | None = Field(default=None, description="Optional customer email for Stripe prefill.")
-    success_url: str | None = Field(default=None, description="Override for success redirect URL.")
-    cancel_url: str | None = Field(default=None, description="Override for cancel redirect URL.")
+    plan_id: str = Field(default="pro-monthly", alias="planId", description="Identifier of the plan to purchase.")
+    customer_email: str | None = Field(
+        default=None,
+        alias="customerEmail",
+        description="Optional customer email for Stripe prefill.",
+    )
+    success_url: str | None = Field(default=None, alias="successUrl", description="Override for success redirect URL.")
+    cancel_url: str | None = Field(default=None, alias="cancelUrl", description="Override for cancel redirect URL.")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class CheckoutResponse(BaseModel):
     """Response returned when checkout is initiated."""
 
-    checkout_url: str = Field(description="URL to redirect the user to complete payment.")
-    live_mode: bool = Field(description="Indicates whether the session is in live mode.")
+    checkout_url: str = Field(alias="checkoutUrl", description="URL to redirect the user to complete payment.")
+    live_mode: bool = Field(alias="liveMode", description="Indicates whether the session is in live mode.")
     message: str | None = Field(default=None, description="Debug or informational message.")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 def _build_stub_url(plan_id: str) -> str:
